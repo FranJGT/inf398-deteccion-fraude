@@ -1,0 +1,142 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+\title{Detección de Anomalías en Transacciones con Tarjeta de Crédito\\
+\large Informe Final}
+\author{Francisco González\\
+Ingeniería Civil Informática\\
+Universidad Técnica Federico Santa María}
+\date{4 de junio de 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{INF398 --- Introducción al Aprendizaje Automático}
+
+\section{Problema y objetivo}
+
+El proyecto aborda la detección de fraude en transacciones con tarjeta de crédito usando el dataset público \emph{Credit Card Fraud Detection} de Kaggle, publicado por el grupo ULB. El conjunto contiene 284\,807 transacciones reales realizadas por titulares europeos en septiembre de 2013, con apenas 492 fraudes (0{,}17\,\%). Esta proporción convierte el problema en un caso típico de detección de anomalías y aprendizaje con clases desbalanceadas~\cite{chandola2009,he2009imbalanced}.
+
+El objetivo original fue comparar cinco familias de modelos vistas en el curso: regresión logística, SVM con kernels, Procesos Gaussianos, ensamblados de árboles y autoencoders. Además, se evaluaron estrategias de balanceo y calibración de probabilidades. La meta cuantitativa era superar AUC-PR $=0{,}80$ en test. Se usa AUC-PR como métrica principal porque AUC-ROC tiende a ser demasiado optimista cuando la clase positiva es extremadamente minoritaria~\cite{saito2015}.
+
+\section{Metodología}
+
+La tubería final mantiene un split estratificado 80/20 con semilla 42 para la comparación principal. El conjunto de prueba contiene 56\,962 transacciones, incluyendo 98 fraudes. Las variables \texttt{Time} y \texttt{Amount} se escalan con \texttt{RobustScaler}; las variables \texttt{V1}--\texttt{V28} se conservan porque ya corresponden a componentes PCA anonimizadas.
+
+Los modelos evaluados fueron:
+
+\begin{itemize}\setlength\itemsep{2pt}
+  \item Regresión logística vanilla, con \texttt{class\_weight='balanced'} y con SMOTE~\cite{chawla2002smote}.
+  \item Random Forest~\cite{breiman2001randomforest} y XGBoost~\cite{chen2016xgboost}, incluyendo tuning acotado con \texttt{RandomizedSearchCV}.
+  \item SVM con kernel RBF, usando todos los fraudes de entrenamiento y un subsample total de 10\,000 muestras.
+  \item Gaussian Process Classifier con kernel RBF fijo, usando todos los fraudes y un subsample total de 2\,000 muestras.
+  \item Autoencoder PyTorch entrenado solo en transacciones legítimas, con error de reconstrucción como score de anomalía~\cite{pumsirirat2018,carcillo2021}.
+  \item Calibración Platt/sigmoid e isotónica para Random Forest y XGBoost~\cite{dalpozzolo2015}.
+\end{itemize}
+
+Para SVM y GP se aplicó subsampling por costo computacional. El objetivo metodológico fue conservar representatividad de la clase minoritaria y evaluar siempre contra el test completo, evitando que el subsampling inflara artificialmente los resultados.
+
+\section{Resultados principales}
+
+La Tabla~\ref{tab:final} resume los resultados más relevantes. XGBoost base conserva el mejor AUC-PR ($0{,}8832$), seguido muy de cerca por XGBoost calibrado con sigmoid ($0{,}8832$) y XGBoost tuned ($0{,}8807$). Random Forest tuned mejora sustantivamente sobre Random Forest base y alcanza AUC-PR $0{,}8631$.
+
+\begin{table}[H]
+\centering
+\caption{Resultados finales seleccionados en el conjunto de prueba. AUC-PR es la métrica principal.}
+\label{tab:final}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Modelo & AUC-PR & AUC-ROC & F1 & Precision & Recall \\
+\midrule
+XGBoost base & \textbf{0{,}8832} & 0{,}9694 & 0{,}8691 & 0{,}8925 & 0{,}8469 \\
+XGB tuned + calib sigmoid & 0{,}8832 & 0{,}9814 & 0{,}8663 & 0{,}9101 & 0{,}8265 \\
+XGBoost tuned & 0{,}8807 & 0{,}9715 & 0{,}8696 & 0{,}9302 & 0{,}8163 \\
+Random Forest tuned & 0{,}8631 & 0{,}9568 & 0{,}8710 & 0{,}9205 & 0{,}8265 \\
+Random Forest base & 0{,}8373 & 0{,}9862 & 0{,}8229 & 0{,}8404 & 0{,}8061 \\
+LogReg vanilla & 0{,}7455 & 0{,}9576 & 0{,}7241 & 0{,}8289 & 0{,}6429 \\
+SVM RBF (10k) & 0{,}6624 & 0{,}9796 & 0{,}6923 & 0{,}5956 & 0{,}8265 \\
+Autoencoder & 0{,}5235 & 0{,}9676 & 0{,}5346 & 0{,}4874 & 0{,}5918 \\
+Gaussian Process (2k) & 0{,}2838 & 0{,}9652 & 0{,}3051 & 0{,}9000 & 0{,}1837 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{../reports/figures/pr_curves_final.pdf}
+\caption{Curvas precision-recall finales para los modelos nuevos y calibrados.}
+\label{fig:pr-final}
+\end{figure}
+
+La meta del proyecto se cumple con holgura: XGBoost supera AUC-PR $0{,}80$ y Random Forest también lo logra, tanto en su versión base como tuned. En términos operativos, los mejores modelos detectan alrededor de 80--83 de los 98 fraudes del test con menos de 20 falsos positivos al elegir el umbral que maximiza F1.
+
+\section{Análisis por familia}
+
+Los ensamblados fueron la familia dominante. XGBoost base obtuvo la mejor área precision-recall y XGBoost calibrado sigmoid mantuvo casi el mismo ranking, pero con mejor AUC-ROC y pérdidas probabilísticas bajas. La calibración isotónica redujo levemente AUC-PR, aunque produjo el mejor Brier score entre las variantes de XGBoost.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{../reports/figures/calibration_brier_comparison.pdf}
+\caption{Comparación de Brier score en modelos calibrados. Menor es mejor.}
+\label{fig:calibration}
+\end{figure}
+
+Las estrategias de balanceo aplicadas a regresión logística aumentaron recall, pero a costa de miles de falsos positivos. Esto confirma que SMOTE y \texttt{class\_weight} pueden mover el umbral efectivo, pero no necesariamente mejoran el ranking de anomalías.
+
+SVM RBF logró AUC-ROC alto ($0{,}9796$) pero AUC-PR menor ($0{,}6624$), mostrando otra vez por qué ROC puede ser engañoso en este problema. Gaussian Process quedó muy limitado por el subsampling: fue preciso cuando predijo fraude, pero recuperó pocos fraudes. El autoencoder separó parcialmente fraudes por error de reconstrucción, pero no alcanzó el desempeño de modelos supervisados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{../reports/figures/autoencoder_reconstruction_error.pdf}
+\caption{Distribución del error de reconstrucción del autoencoder en test. Los fraudes tienden a presentar errores mayores, pero con solapamiento importante.}
+\label{fig:autoencoder}
+\end{figure}
+
+\section{Robustez temporal}
+
+Para aproximar un escenario de despliegue, se entrenó con el primer 70\,\% de las transacciones ordenadas por \texttt{Time} y se evaluó con el 30\,\% final. Random Forest temporal obtuvo AUC-PR $0{,}8176$ y XGBoost temporal $0{,}7980$. El resultado muestra que los modelos conservan desempeño razonable fuera del split estratificado, aunque la métrica cae respecto de la evaluación principal. Esto es esperable porque el split temporal evita mezclar patrones del futuro en el entrenamiento.
+
+\section{Conclusiones}
+
+El proyecto cumple su objetivo principal: comparar varias familias de modelos y superar AUC-PR $0{,}80$ en test. La evidencia favorece claramente a los ensamblados de árboles, especialmente XGBoost. La calibración es útil cuando se necesitan probabilidades interpretables, pero no reemplaza la calidad del ranking medida por AUC-PR.
+
+Los modelos con kernel y el autoencoder aportan una comparación académica valiosa, pero no desplazan a los ensamblados en este dataset. En particular, GP queda penalizado por su costo computacional, y el autoencoder pierde información supervisada al entrenarse solo con transacciones legítimas. Para un sistema real, la recomendación sería usar XGBoost o Random Forest calibrado, seleccionar umbrales según capacidad diaria de revisión humana y monitorear desempeño temporal para detectar degradación.
+
+\section*{Reproducibilidad}
+\addcontentsline{toc}{section}{Reproducibilidad}
+
+El código final se organiza en módulos reutilizables bajo \texttt{src/}, notebooks numerados del \texttt{01} al \texttt{10}, tablas en \texttt{reports/tables/} y figuras en \texttt{reports/figures/}. La tabla completa de resultados se encuentra en \texttt{reports/tables/results\_final.csv}. El informe final se compila desde esta carpeta con:
+
+\begin{verbatim}
+latexmk -pdf -interaction=nonstopmode informe_final.tex
+\end{verbatim}
+
+\section*{Bibliografía}
+\addcontentsline{toc}{section}{Bibliografía}
+\renewcommand{\section}[2]{}%
+{\footnotesize
+\bibliographystyle{plain}
+\bibliography{bibliografia}
+}
+
+\end{document}

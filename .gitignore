@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+env/
+.venv/
+ENV/
+
+# Jupyter
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+
+# Datos (no commitear datasets pesados)
+data/*.csv
+data/*.zip
+data/*.parquet
+
+# Modelos serializados
+models/*.pkl
+models/*.joblib
+models/*.h5
+models/*.keras
+models/*.pt
+models/*.pth
+
+# LaTeX outputs intermedios
+entrega_parcial/*.aux
+entrega_parcial/*.log
+entrega_parcial/*.out
+entrega_parcial/*.toc
+entrega_parcial/*.bbl
+entrega_parcial/*.blg
+entrega_parcial/*.synctex.gz
+entrega_parcial/*.fls
+entrega_parcial/*.fdb_latexmk
+entrega_final/*.aux
+entrega_final/*.log
+entrega_final/*.out
+entrega_final/*.toc
+entrega_final/*.bbl
+entrega_final/*.blg
+entrega_final/*.synctex.gz
+entrega_final/*.fls
+entrega_final/*.fdb_latexmk
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

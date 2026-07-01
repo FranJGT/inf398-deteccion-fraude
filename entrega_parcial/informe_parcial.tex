@@ -1,0 +1,193 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+}
+
+\title{Detección de Anomalías en Transacciones con Tarjeta de Crédito\\
+\large Entrega Parcial}
+\author{Francisco González\\
+Ingeniería Civil Informática\\
+Universidad Técnica Federico Santa María}
+\date{22 de mayo de 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{INF398 --- Introducción al Aprendizaje Automático}
+
+\section{Problema y Objetivo Actualizado}
+
+El proyecto busca detectar transacciones fraudulentas en tarjetas de crédito a partir del dataset \emph{Credit Card Fraud Detection} de Kaggle, publicado por el grupo ULB (Université Libre de Bruxelles). El conjunto contiene 284\,807 transacciones reales realizadas por titulares europeos en septiembre de 2013, de las cuales solo 492 (0{,}17\,\%) corresponden a fraude. Este problema se enmarca dentro de la \emph{detección de anomalías}, según la taxonomía de Chandola et al.~\cite{chandola2009}, y particularmente dentro del estudio del aprendizaje sobre datos desbalanceados~\cite{he2009imbalanced}.
+
+La formulación inicial del problema --- comparar varias familias de modelos sobre un dataset altamente desbalanceado --- se mantiene. Tras la exploración inicial y los primeros experimentos, se confirma una decisión metodológica clave: el desbalance extremo (1 fraude por cada $\sim$580 transacciones legítimas) hace que la métrica \textbf{AUC-ROC} sea engañosa, pues cualquier clasificador trivial que prediga siempre la clase mayoritaria alcanza un \textit{accuracy} de 99{,}83\,\%. Por ello se adopta \textbf{AUC-PR} (área bajo la curva precision-recall) como métrica principal, alineado con la recomendación de Saito y Rehmsmeier~\cite{saito2015} para problemas con clase positiva minoritaria.
+
+\textbf{Objetivo refinado}: comparar empíricamente cinco familias de modelos vistas en el curso ---regresión logística, SVM con kernels, Procesos Gaussianos, ensamblados de árboles y autoencoders--- evaluando además estrategias de balanceo de clases (SMOTE y \texttt{class\_weight}). La meta cuantitativa sigue siendo superar un AUC-PR de 0{,}80 en el conjunto de prueba. En esta entrega parcial ya se alcanza esa meta con XGBoost (AUC-PR $=0{,}883$); los modelos restantes (SVM, GP, autoencoder) se diferirán a la entrega final por motivos de coste computacional documentados en la sección de riesgos.
+
+\section{Descripción de la Solución Propuesta}
+
+La solución es una tubería de evaluación comparativa, diseñada para que cada modelo se entrene y evalúe bajo idénticas condiciones (mismo split, mismo preprocesamiento, mismas métricas). El procedimiento general se resume en el Algoritmo~\ref{alg:pipeline}.
+
+\begin{algorithm}[h]
+\caption{Pipeline de evaluación comparativa de modelos}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+\State Cargar \texttt{creditcard.csv} y validar (284807 filas, 31 columnas, ratio fraude $\approx 0{,}00173$)
+\State Split estratificado 80/20 con \texttt{random\_state=42}
+\State $\text{prep} \gets$ \texttt{RobustScaler} aplicado solo a \texttt{Time} y \texttt{Amount}
+\For{cada modelo $M$ en \{LogReg, LogReg+CW, LogReg+SMOTE, RF, XGB\}}
+  \State Construir pipeline $P = \text{prep} \circ M$
+  \State Entrenar $P$ sobre el conjunto de entrenamiento
+  \State Calcular probabilidades en el conjunto de prueba
+  \State Registrar AUC-PR, AUC-ROC, F1, precision, recall y matriz de confusión
+\EndFor
+\State Validación cruzada estratificada de 5 folds para cuantificar variabilidad
+\State Elegir umbral de decisión del mejor modelo que maximice F1
+\State Producir tabla comparativa, curvas PR/ROC superpuestas y matriz de confusión
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=8mm and 9mm,
+  every node/.style={font=\footnotesize},
+  block/.style={draw, rounded corners, minimum width=20mm, minimum height=8mm, align=center, fill=blue!8},
+  data/.style={draw, rectangle, minimum width=20mm, minimum height=8mm, align=center, fill=gray!10},
+  result/.style={draw, rounded corners, minimum width=20mm, minimum height=8mm, align=center, fill=green!10},
+  arr/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[data] (d) {Dataset\\(284807, 31)};
+\node[block, right=of d] (s) {Split\\estratificado};
+\node[block, right=of s] (p) {RobustScaler\\(Time, Amount)};
+\node[block, right=of p] (m) {Modelo\\$M_i$};
+\node[result, right=of m] (e) {Métricas\\AUC-PR, F1};
+\draw[arr] (d) -- (s);
+\draw[arr] (s) -- (p);
+\draw[arr] (p) -- (m);
+\draw[arr] (m) -- (e);
+\end{tikzpicture}
+\caption{Flujo general de la tubería de evaluación. El mismo preprocesamiento se aplica a cada modelo; las cinco configuraciones se ejecutan en paralelo y los resultados se consolidan en una tabla comparativa.}
+\label{fig:pipeline}
+\end{figure}
+
+Tres detalles técnicos merecen destacarse: (i) el escalado se aplica únicamente a \texttt{Time} y \texttt{Amount} porque las variables \texttt{V1}--\texttt{V28} ya provienen de un PCA y están centradas; (ii) se usa \texttt{RobustScaler} (basado en mediana e IQR) porque \texttt{Amount} presenta una cola larga con outliers; (iii) SMOTE se aplica \textit{dentro} de cada fold de validación cruzada mediante \texttt{imblearn.pipeline.Pipeline}, evitando un sesgo común en la literatura: aplicar SMOTE antes del split genera \emph{leakage} de muestras sintéticas hacia el conjunto de validación~\cite{chawla2002smote}.
+
+\section{Plan de Implementación}
+
+\paragraph{Implementado en esta entrega.}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item Estructura completa del proyecto con módulo \texttt{src/} reusable (\texttt{config}, \texttt{data\_loader}, \texttt{preprocessing}, \texttt{metrics}, \texttt{models/}).
+  \item Notebook \texttt{01\_eda.ipynb}: análisis exploratorio con cuatro figuras (distribución de clases, de \texttt{Amount}, temporal, y correlación con la clase objetivo).
+  \item Notebook \texttt{02\_preprocessing\_baseline.ipynb}: regresión logística vanilla y con \texttt{class\_weight=\textquotesingle balanced\textquotesingle}, validación cruzada estratificada de 5 folds.
+  \item Notebook \texttt{03\_ensemble\_models.ipynb}: Random Forest~\cite{breiman2001randomforest} y XGBoost~\cite{chen2016xgboost} con manejo explícito del desbalance (\texttt{class\_weight} y \texttt{scale\_pos\_weight}$\,\approx\,$577 respectivamente).
+  \item Notebook \texttt{04\_smote\_comparison.ipynb}: pipeline con SMOTE inserto en CV.
+  \item Notebook \texttt{05\_results\_summary.ipynb}: consolidación de resultados, curvas PR/ROC y matriz de confusión.
+  \item Informe parcial en \LaTeX{} y documentación (\texttt{CHANGELOG}, \texttt{DATASET}, \texttt{SCRIPTS}, \texttt{FUNCTIONS}).
+\end{itemize}
+
+\paragraph{Pendiente para la entrega final.}
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{SVM con kernel RBF}: requiere subsampling estratificado a $\sim$20\,k muestras (el coste de memoria es $O(n^2)$).
+  \item \textbf{Gaussian Process Classifier}: subsampling agresivo a $\sim$5\,k muestras ($O(n^3)$ por inversión de la matriz de Gram).
+  \item \textbf{Autoencoder}: red entrenada únicamente con la clase mayoritaria (legítima), usando el error de reconstrucción como score de anomalía~\cite{pumsirirat2018}. Considerar además esquemas híbridos no supervisado+supervisado~\cite{carcillo2021}.
+  \item \textbf{Calibración de probabilidades} (Platt e isotónica) siguiendo el procedimiento de Dal Pozzolo et al.~\cite{dalpozzolo2015}, dado que Random Forest y XGBoost producen scores no calibrados.
+  \item \textbf{Tuning de hiperparámetros} con \texttt{RandomizedSearchCV} sobre \texttt{average\_precision} como métrica de optimización.
+  \item Análisis de robustez con \textbf{split temporal} en lugar de estratificado, para acercarse a las condiciones reales de despliegue.
+\end{itemize}
+
+\section{Dataset y Preprocesamiento}
+
+El dataset utilizado es \emph{Credit Card Fraud Detection}~\footnote{\url{https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud}}, descargado vía \texttt{kaggle CLI}. Sus 31 columnas se distribuyen como sigue: \texttt{Time} (segundos desde la primera transacción del periodo), \texttt{Amount} (monto en euros), \texttt{V1}--\texttt{V28} (componentes principales del PCA de las features originales; las variables crudas no se publican por confidencialidad) y \texttt{Class} (variable objetivo binaria). La validación inicial verifica forma $(284\,807, 31)$, ausencia de \texttt{NaN}, y un ratio de fraude de $0{,}001728$.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.70\linewidth]{../reports/figures/class_distribution.pdf}
+\caption{Distribución de clases en escala logarítmica. El desbalance es extremo: por cada fraude hay aproximadamente 580 transacciones legítimas.}
+\label{fig:class}
+\end{figure}
+
+\paragraph{Preprocesamiento aplicado.} (1) Split estratificado 80/20 con \texttt{stratify=y} y \texttt{random\_state=42}, obteniendo 98 fraudes en el conjunto de prueba; (2) \texttt{RobustScaler} aplicado únicamente a \texttt{Time} y \texttt{Amount}, dejando \texttt{V1}--\texttt{V28} intactas; (3) para SMOTE se usa la pipeline de \texttt{imbalanced-learn} para que el resampling ocurra solo en los folds de entrenamiento. No se aplica reducción de dimensionalidad adicional (ya viene incorporada en el PCA original) ni codificación de variables categóricas (todas son numéricas).
+
+\section{Primeros Experimentos}
+
+La Tabla~\ref{tab:results} muestra los resultados sobre el conjunto de prueba (umbral de decisión por defecto $0{,}5$, salvo para la matriz de confusión donde se optimiza F1). XGBoost obtiene el mejor AUC-PR ($0{,}883$), superando la meta de $0{,}80$. Random Forest queda segundo y las tres variantes de regresión logística marcan un piso claro.
+
+\begin{table}[h]
+\centering
+\caption{Comparación de modelos en el conjunto de prueba ($N=56\,962$, $\#\text{fraudes}=98$).}
+\label{tab:results}
+\begin{tabular}{lrrrrr}
+\toprule
+Modelo & AUC-PR & AUC-ROC & F1 & Precision & Recall \\
+\midrule
+XGBoost                              & \textbf{0{,}8832} & 0{,}9694 & 0{,}8691 & 0{,}8925 & 0{,}8469 \\
+Random Forest                        & 0{,}8373 & 0{,}9862 & 0{,}8229 & 0{,}8404 & 0{,}8061 \\
+LogReg (\textit{vanilla})            & 0{,}7455 & 0{,}9576 & 0{,}7241 & 0{,}8289 & 0{,}6429 \\
+LogReg + SMOTE                       & 0{,}7249 & 0{,}9714 & 0{,}1109 & 0{,}0590 & 0{,}9184 \\
+LogReg + \texttt{class\_weight}      & 0{,}7189 & 0{,}9721 & 0{,}1144 & 0{,}0610 & 0{,}9184 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{../reports/figures/pr_curves_comparison.pdf}
+\caption{Curvas precision-recall en el conjunto de prueba. XGBoost domina a Random Forest en casi todo el rango; las variantes balanceadas de LogReg sacrifican \emph{precision} sin recuperar el área bajo la curva.}
+\label{fig:prcurves}
+\end{figure}
+
+\paragraph{Observaciones.} El comportamiento de las técnicas de balanceo es revelador. SMOTE y \texttt{class\_weight} \emph{no} mejoran AUC-PR sobre LogReg \textit{vanilla}; mueven el umbral interno y elevan el \emph{recall} (de $0{,}64$ a $0{,}92$), pero generan miles de falsos positivos en el proceso (1\,386 con \texttt{class\_weight}, 1\,435 con SMOTE). En la práctica esto se traduce en F1 de apenas $0{,}11$ con el umbral por defecto. La conclusión es que el balanceo cambia el \textit{trade-off} entre precision y recall, no la calidad del ranking. Los métodos basados en árboles, en cambio, mejoran la calidad del ranking de forma sustantiva: XGBoost logra simultáneamente alta precision ($0{,}89$) y alto recall ($0{,}85$).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.38\linewidth]{../reports/figures/confusion_matrix_best.pdf}
+\caption{Matriz de confusión de XGBoost con el umbral que maximiza F1 sobre el conjunto de prueba. De 98 fraudes reales, el modelo detecta 83 (recall $0{,}85$) con apenas 10 falsos positivos.}
+\label{fig:cm}
+\end{figure}
+
+\section{Riesgos y Ajustes al Plan}
+
+\begin{enumerate}\setlength\itemsep{1pt}\setlength\parskip{0pt}
+  \item \textbf{Coste computacional de SVM y GP.} Con $n=284\,807$, un SVM con kernel RBF requiere $O(n^2)$ memoria y un Gaussian Process Classifier $O(n^3)$ de cómputo. \emph{Ajuste}: entrenar sobre subsamples estratificados (SVM con $n=20\,000$; GP con $n=5\,000$) y documentar la pérdida de información esperable. Reportar también la varianza entre semillas.
+  \item \textbf{Calibración de probabilidades.} Random Forest y XGBoost producen scores no calibrados, lo que afecta el cálculo de \texttt{precision@k} y la elección de umbrales. \emph{Ajuste}: incorporar \texttt{CalibratedClassifierCV} con calibración isotónica en la entrega final, siguiendo Dal Pozzolo et al.~\cite{dalpozzolo2015}.
+  \item \textbf{SMOTE en espacio PCA.} Las interpolaciones lineales de SMOTE asumen una geometría local plausible, lo que es discutible en componentes principales. \emph{Ajuste}: comparar con BorderlineSMOTE y ADASYN y mantener \texttt{class\_weight} como alternativa principal.
+  \item \textbf{Estacionariedad temporal.} El dataset cubre apenas dos días; un split estratificado mezcla pasado y futuro. \emph{Ajuste}: en la entrega final se incluirá un experimento con \textit{split temporal} (primer 70\,\% del \texttt{Time} como entrenamiento) para acercarse a las condiciones reales de despliegue.
+  \item \textbf{Sobreajuste a la métrica.} Optimizar exclusivamente AUC-PR puede degradar otras propiedades operativas. \emph{Ajuste}: reportar también \texttt{precision@k=100} (escenario de revisión humana de las 100 transacciones más sospechosas por día) y la varianza intra-fold.
+  \item \textbf{Reproducibilidad de XGBoost.} Aun con \texttt{random\_state} fijo, XGBoost con \texttt{tree\_method=hist} puede variar levemente entre versiones. \emph{Ajuste}: versiones de las bibliotecas fijadas en \texttt{requirements.txt} y registradas en el \texttt{CHANGELOG}.
+\end{enumerate}
+
+\section*{Bibliografía Actualizada}
+\addcontentsline{toc}{section}{Bibliografía}
+\renewcommand{\section}[2]{}%
+{\footnotesize
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{%
+  \oldthebibliography{#1}%
+  \setlength{\itemsep}{0pt}%
+  \setlength{\parskip}{0pt}%
+}
+\bibliographystyle{plain}
+\bibliography{bibliografia}
+}
+
+\end{document}

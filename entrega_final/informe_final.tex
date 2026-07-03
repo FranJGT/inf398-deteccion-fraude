@@ -32,11 +32,21 @@ Universidad Técnica Federico Santa María}
 
 \noindent\textbf{INF398 --- Introducción al Aprendizaje Automático}
 
+\section{Resumen}
+
+Este trabajo desarrolla y evalúa una tubería de aprendizaje automático para detectar fraude en transacciones con tarjeta de crédito usando el dataset público \emph{Credit Card Fraud Detection}. El problema se caracteriza por un desbalance extremo: solo el 0{,}17\,\% de las transacciones corresponde a fraude. Por esta razón, la comparación se centra en métricas adecuadas para la clase minoritaria, especialmente AUC-PR. Se comparan modelos lineales, modelos con kernel, ensamblados de árboles y un autoencoder, además de estrategias de balanceo, calibración y validación temporal. Los mejores resultados se obtienen con XGBoost y Random Forest, superando la meta de AUC-PR $0{,}80$.
+
 \section{Problema y objetivo}
 
 El proyecto aborda la detección de fraude en transacciones con tarjeta de crédito usando el dataset público \emph{Credit Card Fraud Detection} de Kaggle, publicado por el grupo ULB. El conjunto contiene 284\,807 transacciones reales realizadas por titulares europeos en septiembre de 2013, con apenas 492 fraudes (0{,}17\,\%). Esta proporción convierte el problema en un caso típico de detección de anomalías y aprendizaje con clases desbalanceadas~\cite{chandola2009,he2009imbalanced}.
 
 El objetivo original fue comparar cinco familias de modelos vistas en el curso: regresión logística, SVM con kernels, Procesos Gaussianos, ensamblados de árboles y autoencoders. Además, se evaluaron estrategias de balanceo y calibración de probabilidades. La meta cuantitativa era superar AUC-PR $=0{,}80$ en test. Se usa AUC-PR como métrica principal porque AUC-ROC tiende a ser demasiado optimista cuando la clase positiva es extremadamente minoritaria~\cite{saito2015}.
+
+\section{Solución e implementación}
+
+La solución implementada se organiza como una tubería reproducible. El código fuente queda separado en módulos bajo \texttt{src/}: \texttt{data\_loader.py} para cargar el dataset, \texttt{preprocessing.py} para preparar variables y aplicar escalamiento, \texttt{metrics.py} para calcular métricas comunes y \texttt{src/models/} para encapsular las distintas familias de modelos. Los experimentos se ejecutan mediante notebooks numerados, desde el análisis exploratorio hasta la comparación final.
+
+La decisión de diseño principal fue mantener una misma partición de evaluación para comparar los modelos de forma justa. Las salidas de cada experimento se almacenan en \texttt{reports/tables/} y \texttt{reports/figures/}, lo que permite reconstruir las tablas y figuras del informe sin mezclar código extenso dentro del documento. Los modelos serializados y el dataset completo no se incluyen en el repositorio para evitar subir archivos pesados; en su lugar, el README documenta cómo obtener los datos desde Kaggle.
 
 \section{Metodología}
 
@@ -121,6 +131,8 @@ Para aproximar un escenario de despliegue, se entrenó con el primer 70\,\% de l
 El proyecto cumple su objetivo principal: comparar varias familias de modelos y superar AUC-PR $0{,}80$ en test. La evidencia favorece claramente a los ensamblados de árboles, especialmente XGBoost. La calibración es útil cuando se necesitan probabilidades interpretables, pero no reemplaza la calidad del ranking medida por AUC-PR.
 
 Los modelos con kernel y el autoencoder aportan una comparación académica valiosa, pero no desplazan a los ensamblados en este dataset. En particular, GP queda penalizado por su costo computacional, y el autoencoder pierde información supervisada al entrenarse solo con transacciones legítimas. Para un sistema real, la recomendación sería usar XGBoost o Random Forest calibrado, seleccionar umbrales según capacidad diaria de revisión humana y monitorear desempeño temporal para detectar degradación.
+
+Como trabajo futuro, sería útil incorporar costos reales de operación para elegir umbrales, probar reentrenamiento periódico con datos recientes y evaluar explicabilidad local de las alertas para apoyar la revisión humana.
 
 \section*{Reproducibilidad}
 \addcontentsline{toc}{section}{Reproducibilidad}

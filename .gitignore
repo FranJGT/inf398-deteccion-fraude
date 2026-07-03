@@ -31,6 +31,12 @@ models/*.keras
 models/*.pt
 models/*.pth
 
+# Videos y paquetes de entrega
+entrega_final/*.mp4
+entrega_final/*.mov
+paquete_entrega_final*/
+*.zip
+
 # LaTeX outputs intermedios
 entrega_parcial/*.aux
 entrega_parcial/*.log

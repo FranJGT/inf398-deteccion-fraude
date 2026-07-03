@@ -21,6 +21,8 @@ Implementado:
 - Experimento de robustez con split temporal.
 - Tabla comparativa con métricas AUC-PR, AUC-ROC, F1, recall, precision.
 - Informe final en LaTeX en `entrega_final/informe_final.pdf`.
+- Presentación final en `entrega_final/presentacion_final.pdf`.
+- Presentación grabada disponible como asset de release: <https://github.com/FranJGT/inf398-deteccion-fraude/releases/tag/entrega-final>.
 
 ## Setup
 
@@ -52,7 +54,8 @@ jupyter notebook notebooks/
 │   └── models/
 ├── notebooks/             # Notebooks experimentales numerados
 ├── reports/               # Figuras y tablas para el informe
-├── entrega_parcial/       # Informe LaTeX + PDF
+├── entrega_parcial/       # Informe parcial LaTeX + PDF
+├── entrega_final/         # Informe final, presentación y bibliografía
 ├── models/                # Modelos serializados (no versionado)
 └── docs/                  # Documentación (changelog, scripts, dataset)
 ```
@@ -73,8 +76,21 @@ jupyter nbconvert --to notebook --execute notebooks/09_temporal_split.ipynb --in
 jupyter nbconvert --to notebook --execute notebooks/10_final_results.ipynb --inplace
 
 # Compilar el informe
-cd entrega_final && latexmk -pdf informe_final.tex
+(cd entrega_final && latexmk -pdf informe_final.tex)
+
+# Compilar la presentación
+(cd entrega_final && latexmk -pdf presentacion_final.tex)
 ```
+
+## Entrega final
+
+- Repositorio GitHub: <https://github.com/FranJGT/inf398-deteccion-fraude>
+- Informe escrito: `entrega_final/informe_final.pdf`
+- Fuente LaTeX del informe: `entrega_final/informe_final.tex`
+- Presentación presencial: `entrega_final/presentacion_final.pdf`
+- Presentación grabada: <https://github.com/FranJGT/inf398-deteccion-fraude/releases/tag/entrega-final>
+
+El dataset `creditcard.csv`, los modelos serializados y el video local no se versionan como archivos pesados. El dataset se obtiene siguiendo `data/README.md`, y el video se entrega mediante enlace.
 
 ## Licencia y atribución
 

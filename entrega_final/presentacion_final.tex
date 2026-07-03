@@ -1,0 +1,586 @@
+\documentclass[10pt,aspectratio=169]{beamer}
+
+\usetheme[progressbar=frametitle,numbering=fraction]{metropolis}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{array}
+\usetikzlibrary{positioning,arrows.meta}
+
+\definecolor{Petrol}{HTML}{0B3A42}
+\definecolor{PetrolLight}{HTML}{DDECEF}
+\definecolor{AccentGreen}{HTML}{22A06B}
+\definecolor{SignalAmber}{HTML}{F2B84B}
+\definecolor{Ink}{HTML}{172026}
+\definecolor{SoftGray}{HTML}{F4F7F8}
+\definecolor{Muted}{HTML}{60717A}
+
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{alerted text}{fg=AccentGreen}
+\setbeamercolor{frametitle}{fg=white,bg=Petrol}
+\setbeamercolor{title separator}{fg=AccentGreen}
+\setbeamercolor{progress bar}{fg=AccentGreen,bg=PetrolLight}
+\setbeamercolor{progress bar in head/foot}{fg=AccentGreen,bg=PetrolLight}
+\setbeamercolor{block title}{fg=white,bg=Petrol}
+\setbeamercolor{block body}{fg=Ink,bg=SoftGray}
+\setbeamercolor{metric}{fg=Petrol,bg=SoftGray}
+\setbeamercolor{footer}{fg=Muted,bg=white}
+
+\setbeamertemplate{frame footer}{INF398 - Deteccion de fraude con tarjetas}
+\setbeamertemplate{navigation symbols}{}
+\setlength{\parskip}{2pt}
+\setlength{\tabcolsep}{5pt}
+
+\newcommand{\metricbox}[3]{%
+  \begin{beamercolorbox}[wd=\linewidth,rounded=true,sep=1.1ex,center]{metric}
+    {\Large\bfseries #1}\par
+    {\scriptsize\bfseries #2}\par
+    {\tiny #3}
+  \end{beamercolorbox}
+}
+
+\newcommand{\smallmetric}[2]{%
+  \begin{beamercolorbox}[wd=\linewidth,rounded=true,sep=.85ex,center]{metric}
+    {\large\bfseries #1}\par
+    {\tiny #2}
+  \end{beamercolorbox}
+}
+
+\title{Deteccion de fraude en transacciones con tarjeta}
+\subtitle{Informe final - INF398 Introduccion al Aprendizaje Automatico}
+\author{Francisco Gonzalez}
+\institute{Ingenieria Civil Informatica\\Universidad Tecnica Federico Santa Maria}
+\date{Julio de 2026}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \vspace{0.5cm}
+  {\usebeamerfont{title}\color{Petrol}\Huge Deteccion de fraude en transacciones con tarjeta\par}
+  \vspace{0.25cm}
+  {\usebeamerfont{subtitle}\large Informe final - INF398 Introduccion al Aprendizaje Automatico\par}
+
+  \vspace{0.45cm}
+  {\color{AccentGreen}\rule{0.86\linewidth}{0.9pt}}
+
+  \vspace{0.55cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.30\textwidth}
+      \smallmetric{284.807}{transacciones reales}
+    \end{column}
+    \begin{column}{0.30\textwidth}
+      \smallmetric{0,17\%}{fraudes}
+    \end{column}
+    \begin{column}{0.30\textwidth}
+      \smallmetric{AUC-PR}{metrica principal}
+    \end{column}
+  \end{columns}
+
+  \vfill
+  {\small Francisco Gonzalez\par}
+  {\footnotesize Ingenieria Civil Informatica - Universidad Tecnica Federico Santa Maria\par}
+  {\footnotesize Julio de 2026\par}
+\end{frame}
+
+\begin{frame}{El problema abordado}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Contexto}
+        Deteccion de fraude en transacciones reales con tarjeta de credito, usando el dataset publico \textit{Credit Card Fraud Detection} de Kaggle/ULB.
+      \end{block}
+
+      \vspace{.5em}
+      \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.32\textwidth}
+          \metricbox{284.807}{transacciones}{septiembre de 2013}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+          \metricbox{492}{fraudes}{clase positiva}
+        \end{column}
+        \begin{column}{0.32\textwidth}
+          \metricbox{0,17\%}{prevalencia}{problema desbalanceado}
+        \end{column}
+      \end{columns}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{../reports/figures/class_distribution.pdf}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Indicadores desde la matriz de confusion}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \centering
+      \begin{tikzpicture}[
+        cell/.style={draw=white, rounded corners=2pt, minimum width=1.55cm,
+          minimum height=0.95cm, align=center, font=\small},
+        lab/.style={font=\scriptsize\bfseries, text=Muted}
+      ]
+        \node[lab] at (1.05,2.05) {Prediccion};
+        \node[lab] at (-1.35,0.10) [rotate=90] {Real};
+        \node[lab] at (0,1.55) {No fraude};
+        \node[lab] at (2.15,1.55) {Fraude};
+        \node[lab, anchor=east] at (-0.78,0.55) {No fraude};
+        \node[lab, anchor=east] at (-0.78,-0.62) {Fraude};
+        \node[cell, fill=Petrol!92, text=white] at (0,0.55) {\bfseries TN};
+        \node[cell, fill=SignalAmber!25, text=Ink] at (2.15,0.55) {\bfseries FP};
+        \node[cell, fill=SignalAmber!25, text=Ink] at (0,-0.62) {\bfseries FN};
+        \node[cell, fill=AccentGreen!30, text=Petrol] at (2.15,-0.62) {\bfseries TP};
+      \end{tikzpicture}
+
+      \vspace{.7em}
+      \begin{beamercolorbox}[rounded=true,sep=.9ex]{metric}
+        \scriptsize
+        TP: fraude detectado \quad FP: alerta falsa\par
+        FN: fraude perdido \quad TN: legitima correcta
+      \end{beamercolorbox}
+    \end{column}
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Indicadores con umbral fijo}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Precision} $= \frac{TP}{TP+FP}$. \textbf{Fuerte:} muestra si una alerta de fraude suele ser confiable. \textbf{Debilidad:} no dice cuantos fraudes quedaron sin detectar.
+          \item \textbf{Recall} $= \frac{TP}{TP+FN}$. \textbf{Fuerte:} muestra que proporcion de fraudes reales recuperamos. \textbf{Debilidad:} puede subir generando demasiadas alertas falsas.
+          \item \textbf{F1} $= 2\frac{P\cdot R}{P+R}$. \textbf{Fuerte:} resume el equilibrio entre precision y recall. \textbf{Debilidad:} esconde cual de los dos esta fallando.
+          \item \textbf{Accuracy} $= \frac{TP+TN}{TP+TN+FP+FN}$. \textbf{Fuerte:} resume aciertos totales. \textbf{Debilidad:} con 0,17\% fraude puede verse alta aunque no detecte fraudes.
+        \end{itemize}
+      \end{block}
+
+      \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+        \scriptsize En este problema una alerta falsa tiene costo, pero perder un fraude tambien. Por eso no basta con maximizar una sola columna de la matriz.
+      \end{beamercolorbox}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Indicadores de ranking}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Ranking de transacciones}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{AUC-PR} $= \int Precision(Recall)\,dRecall$. \textbf{Fuerte:} deja fraudes reales entre las transacciones mas sospechosas sin llenar de falsas alarmas. \textbf{Debilidad:} resume el ranking, pero no entrega el umbral final fraude/no fraude.
+          \item \textbf{AUC-ROC} $= \int TPR(FPR)\,dFPR$. \textbf{Fuerte:} mide separacion general entre fraude y legitimo. \textbf{Debilidad:} puede verse optimista con muchos legitimos.
+          \item \textbf{Precision@100} $= \frac{\#fraudes\ top100}{100}$. \textbf{Fuerte:} responde cuantos fraudes hay en las 100 alertas mas urgentes. \textbf{Debilidad:} depende del cupo elegido.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Probabilidades y decision}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Brier} $= \frac{1}{n}\sum_i (y_i-\hat p_i)^2$. \textbf{Fuerte:} muestra si los scores se comportan como probabilidades. \textbf{Debilidad:} no asegura que los fraudes queden primero en la lista de alertas.
+          \item \textbf{Log loss} $= -\frac{1}{n}\sum_i \log(\hat p_{y_i})$. \textbf{Fuerte:} castiga errores con mucha confianza. \textbf{Debilidad:} una probabilidad extrema mala pesa mucho.
+          \item \textbf{Umbral}. \textbf{Fuerte:} convierte el score en alerta segun costo y capacidad. \textbf{Debilidad:} moverlo cambia precision y recall.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{.6em}
+  \begin{beamercolorbox}[rounded=true,sep=1.1ex]{metric}
+    \centering
+    \scriptsize Escogemos el mejor modelo por \textbf{AUC-PR}: en fraude importa priorizar bien la clase minoritaria, no acertar la enorme mayoria de casos legitimos.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Como usamos las metricas}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{Elegir modelo}
+        \scriptsize
+        \textbf{AUC-PR} es la metrica principal porque evalua el ranking sobre la clase minoritaria: fraude.
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{Elegir umbral}
+        \scriptsize
+        \textbf{F1}, precision y recall se leen despues de fijar un umbral para convertir scores en alertas.
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{Uso operativo}
+        \scriptsize
+        \textbf{Precision@100}, Brier y log loss ayudan a evaluar revision humana y confianza probabilistica.
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{1.0em}
+  \begin{beamercolorbox}[rounded=true,sep=1.1ex]{metric}
+    \small La seleccion no depende de una sola cifra aislada: usamos AUC-PR para comparar ranking, F1 para el umbral y precision/recall para entender el costo operativo.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Solucion propuesta}
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.55cm,
+    box/.style={draw=PetrolLight, fill=SoftGray, rounded corners=3pt, align=center,
+      minimum height=0.95cm, minimum width=2.15cm, text width=2.0cm, font=\scriptsize},
+    arrow/.style={-stealth, thick, draw=AccentGreen}
+  ]
+    \node[box] (data) {Datos\\Kaggle/ULB};
+    \node[box, right=of data] (prep) {Preprocesamiento\\\texttt{RobustScaler}};
+    \node[box, right=of prep] (models) {Familias de\\modelos};
+    \node[box, right=of models] (eval) {Evaluacion\\metricas};
+    \node[box, right=of eval] (deploy) {Analisis\\operativo};
+    \draw[arrow] (data) -- (prep);
+    \draw[arrow] (prep) -- (models);
+    \draw[arrow] (models) -- (eval);
+    \draw[arrow] (eval) -- (deploy);
+  \end{tikzpicture}
+
+  \vspace{1.3em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.31\textwidth}
+      \smallmetric{Balanceo}{SMOTE y \texttt{class\_weight}}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \smallmetric{Calibracion}{Platt/sigmoid e isotonica}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \smallmetric{Robustez}{split estratificado y temporal}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Implementacion realizada}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{block}{Tuberia experimental}
+        \begin{itemize}
+          \item Split estratificado 80/20 con semilla 42.
+          \item Test completo: 56.962 transacciones y 98 fraudes.
+          \item \texttt{Time} y \texttt{Amount} escaladas con \texttt{RobustScaler}.
+          \item Variables \texttt{V1}--\texttt{V28} conservadas como PCA anonimizadas.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.43\textwidth}
+      \begin{block}{Reproducibilidad}
+        \begin{itemize}
+          \item Codigo modular en \texttt{src/}.
+          \item Notebooks \texttt{01} a \texttt{10}.
+          \item Figuras en \texttt{reports/figures/}.
+          \item Tablas en \texttt{reports/tables/}.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Mapa de experimentos}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Modelos evaluados}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Regresion logistica}: baseline lineal para tener un punto de comparacion simple.
+          \item \textbf{SVM RBF}: frontera no lineal con kernel.
+          \item \textbf{Gaussian Process}: clasificador probabilistico con kernel.
+          \item \textbf{Autoencoder}: detector de anomalias entrenado con transacciones legitimas.
+          \item \textbf{Random Forest}: ensamble de arboles.
+          \item \textbf{XGBoost}: ensamble boosting de arboles.
+        \end{itemize}
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Estrategias sobre el dataset}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Pesos balanceados}: aplicados a regresion logistica para que cada fraude pese mas durante el entrenamiento.
+          \item \textbf{SMOTE}: aplicado a regresion logistica para crear fraudes sinteticos solo en train.
+          \item \textbf{Subsampling}: usado en SVM y Gaussian Process por costo computacional.
+          \item \textbf{Tuning}: busqueda acotada de hiperparametros en Random Forest y XGBoost.
+          \item \textbf{Calibracion}: ajuste de probabilidades para interpretar mejor los scores.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{.7em}
+  \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+    \small En este dataset el desafio central es el desbalance: solo 0,17\% son fraudes. Por eso comparamos modelos y tambien formas de hacer que la clase minoritaria pese mas o sea mejor representada.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Regresion logistica y balanceo}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Que probamos}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Vanilla}: baseline lineal sin corregir el desbalance.
+          \item \textbf{Pesos balanceados}: el fraude pesa mas en la funcion de perdida.
+          \item \textbf{SMOTE}: crea fraudes sinteticos en train para representar mejor la clase minoritaria.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \scriptsize
+      \begin{tabular}{lrrr}
+        \toprule
+        Variante & AUC-PR & Precision & Recall \\
+        \midrule
+        Vanilla & 0,7455 & 0,8289 & 0,6429 \\
+        Pesos & 0,7189 & 0,0610 & 0,9184 \\
+        SMOTE & 0,7249 & 0,0590 & 0,9184 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+
+  \vspace{.8em}
+  \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+    \small El balanceo logro recuperar mas fraudes, pero genero demasiadas falsas alarmas. En este dataset, mejorar recall no basto si la precision cae demasiado.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Ensamblados de arboles}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Que usamos}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{Random Forest}: varios arboles entrenados en paralelo, robusto como baseline fuerte.
+          \item \textbf{XGBoost}: boosting de arboles, corrige errores de modelos anteriores.
+          \item \textbf{Tuning}: busqueda acotada optimizando AUC-PR.
+          \item \textbf{Calibracion}: Platt/sigmoid e isotonica para probabilidades mas interpretables.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering
+      \scriptsize
+      \begin{tabular}{lrrr}
+        \toprule
+        Modelo & AUC-PR & F1 & Recall \\
+        \midrule
+        XGBoost base & 0,8832 & 0,8691 & 0,8469 \\
+        XGB tuned & 0,8807 & 0,8696 & 0,8163 \\
+        Random Forest tuned & 0,8631 & 0,8710 & 0,8265 \\
+        Random Forest base & 0,8373 & 0,8229 & 0,8061 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+
+  \vspace{.8em}
+  \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+    \small Esta fue la familia dominante: XGBoost entrego el mejor ranking por AUC-PR y Random Forest tuned obtuvo el mejor F1 operativo.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Kernels y autoencoder}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.46\textwidth}
+      \begin{block}{Que significa en el dataset}
+        \scriptsize
+        \begin{itemize}\setlength\itemsep{2pt}
+          \item \textbf{SVM RBF}: busca una frontera no lineal; se entreno con 10k muestras por costo.
+          \item \textbf{Gaussian Process}: modelo probabilistico con kernel; se limito a 2k muestras.
+          \item \textbf{Autoencoder}: aprende transacciones legitimas; un error alto se interpreta como anomalia.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering
+      \scriptsize
+      \begin{tabular}{lrrr}
+        \toprule
+        Modelo & AUC-PR & Precision & Recall \\
+        \midrule
+        SVM RBF & 0,6624 & 0,5956 & 0,8265 \\
+        Autoencoder & 0,5235 & 0,4874 & 0,5918 \\
+        Gaussian Process & 0,2838 & 0,9000 & 0,1837 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+
+  \vspace{.8em}
+  \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+    \small Sirvieron como comparacion academica: capturan parte de la senal, pero no superan a los ensamblados supervisados en este problema.
+  \end{beamercolorbox}
+\end{frame}
+
+\begin{frame}{Resultados principales}
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    Modelo & AUC-PR & F1 & Precision & Recall \\
+    \midrule
+    \textbf{XGBoost base} & \textbf{0,8832} & 0,8691 & 0,8925 & 0,8469 \\
+    Random Forest tuned & 0,8631 & \textbf{0,8710} & 0,9205 & 0,8265 \\
+    Random Forest base & 0,8373 & 0,8229 & 0,8404 & 0,8061 \\
+    LogReg vanilla & 0,7455 & 0,7241 & 0,8289 & 0,6429 \\
+    SVM RBF & 0,6624 & 0,6923 & 0,5956 & 0,8265 \\
+    Autoencoder & 0,5235 & 0,5346 & 0,4874 & 0,5918 \\
+    Gaussian Process & 0,2838 & 0,3051 & 0,9000 & 0,1837 \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{.45em}
+  \begin{beamercolorbox}[rounded=true,sep=.75ex]{metric}
+    \scriptsize AUC-PR evalua el ranking de scores; F1, Precision y Recall evaluan el umbral operativo elegido.
+  \end{beamercolorbox}
+
+  \vspace{.55em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.31\textwidth}
+      \smallmetric{0,8832}{mejor AUC-PR}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \smallmetric{0,8710}{mejor F1}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \smallmetric{$>$0,80}{meta cumplida}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Curvas precision-recall}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.62\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{../reports/figures/pr_curves_final.pdf}
+    \end{column}
+    \begin{column}{0.33\textwidth}
+      \begin{block}{Lectura}
+        \begin{itemize}
+          \item XGBoost mantiene mejor ranking global.
+          \item Random Forest queda muy cerca tras tuning.
+          \item La curva PR muestra por que AUC-PR es mas informativa que ROC en este caso.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Resultado operativo}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \vspace{.2em}
+      {\bfseries XGBoost base - matriz en test}\par
+      \vspace{.7em}
+      \begin{tikzpicture}[
+        cell/.style={draw=white, rounded corners=2pt, minimum width=2.15cm,
+          minimum height=1.15cm, align=center, font=\small},
+        lab/.style={font=\scriptsize\bfseries, text=Muted}
+      ]
+        \node[lab] at (1.30,2.25) {Prediccion};
+        \node[lab] at (-2.05,0.05) [rotate=90] {Real};
+        \node[lab] at (0,1.75) {Legitima};
+        \node[lab] at (2.60,1.75) {Fraude};
+        \node[lab, anchor=east] at (-1.10,0.72) {Legitima};
+        \node[lab, anchor=east] at (-1.10,-0.62) {Fraude};
+
+        \node[cell, fill=Petrol!92, text=white] at (0,0.72) {\bfseries 56.854\\\scriptsize TN};
+        \node[cell, fill=SignalAmber!22, text=Ink] at (2.60,0.72) {\bfseries 10\\\scriptsize FP};
+        \node[cell, fill=SignalAmber!22, text=Ink] at (0,-0.62) {\bfseries 15\\\scriptsize FN};
+        \node[cell, fill=AccentGreen!28, text=Petrol] at (2.60,-0.62) {\bfseries 83\\\scriptsize TP};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \vspace{1.0em}
+      {\bfseries XGBoost base en test}\par
+      \vspace{.55em}
+        \begin{columns}[T,onlytextwidth]
+          \begin{column}{0.48\textwidth}
+            \smallmetric{83}{fraudes detectados}
+          \end{column}
+          \begin{column}{0.48\textwidth}
+            \smallmetric{10}{falsos positivos}
+          \end{column}
+        \end{columns}
+
+        \vspace{.6em}
+        \begin{columns}[T,onlytextwidth]
+          \begin{column}{0.48\textwidth}
+            \smallmetric{15}{fraudes no detectados}
+          \end{column}
+          \begin{column}{0.48\textwidth}
+            \smallmetric{98}{fraudes en test}
+          \end{column}
+        \end{columns}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Analisis de variantes}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{../reports/figures/calibration_brier_comparison.pdf}
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \begin{block}{Hallazgos}
+        \begin{itemize}
+          \item La calibracion mejora la interpretacion probabilistica.
+          \item SMOTE sube recall, pero genera miles de falsos positivos.
+          \item El autoencoder separa parcialmente, pero pierde informacion supervisada.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Robustez temporal}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Escenario mas realista}
+        Entrenar con el primer 70\% de transacciones ordenadas por \texttt{Time} y evaluar con el 30\% final.
+      \end{block}
+
+      \vspace{.4em}
+      \begin{beamercolorbox}[rounded=true,sep=1.0ex]{metric}
+        \small El split temporal evita mezclar patrones del futuro en el entrenamiento.
+      \end{beamercolorbox}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+          \metricbox{0,8176}{Random Forest}{AUC-PR temporal}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+          \metricbox{0,7980}{XGBoost}{AUC-PR temporal}
+        \end{column}
+      \end{columns}
+
+      \vspace{.9em}
+      \small Al evaluar con datos posteriores, el rendimiento baja porque los patrones pueden cambiar con el tiempo. Esto muestra que un modelo de fraude no basta entrenarlo una vez: hay que monitorearlo y actualizarlo periodicamente.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Conclusiones principales}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \metricbox{1}{Meta cumplida}{AUC-PR sobre 0,80}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \metricbox{2}{Mejor familia}{ensamblados de arboles}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \metricbox{3}{Uso real}{umbral segun capacidad de revision}
+    \end{column}
+  \end{columns}
+
+  \vspace{1em}
+  \begin{block}{Recomendacion final}
+    Usar XGBoost o Random Forest calibrado, seleccionar el umbral segun el costo operativo y monitorear el desempeno temporal para detectar degradacion.
+  \end{block}
+\end{frame}
+
+\end{document}

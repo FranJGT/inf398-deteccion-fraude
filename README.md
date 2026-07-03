@@ -22,7 +22,7 @@ Implementado:
 - Tabla comparativa con métricas AUC-PR, AUC-ROC, F1, recall, precision.
 - Informe final en LaTeX en `entrega_final/informe_final.pdf`.
 - Presentación final en `entrega_final/presentacion_final.pdf`.
-- Presentación grabada disponible como asset de release: <https://github.com/FranJGT/inf398-deteccion-fraude/releases/tag/entrega-final>.
+- Presentación grabada disponible en Google Drive: <https://drive.google.com/file/d/1VtwIkmN6kQKl4FsIXjC9rXwrEo8QiiCk/view?usp=sharing>.
 
 ## Setup
 
@@ -88,7 +88,7 @@ jupyter nbconvert --to notebook --execute notebooks/10_final_results.ipynb --inp
 - Informe escrito: `entrega_final/informe_final.pdf`
 - Fuente LaTeX del informe: `entrega_final/informe_final.tex`
 - Presentación presencial: `entrega_final/presentacion_final.pdf`
-- Presentación grabada: <https://github.com/FranJGT/inf398-deteccion-fraude/releases/tag/entrega-final>
+- Presentación grabada: <https://drive.google.com/file/d/1VtwIkmN6kQKl4FsIXjC9rXwrEo8QiiCk/view?usp=sharing>
 
 El dataset `creditcard.csv`, los modelos serializados y el video local no se versionan como archivos pesados. El dataset se obtiene siguiendo `data/README.md`, y el video se entrega mediante enlace.
 

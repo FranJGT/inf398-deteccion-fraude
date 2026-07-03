@@ -11,7 +11,7 @@ Proyecto: Deteccion de anomalias en transacciones con tarjeta de credito.
 - Presentación presencial PDF: `presentacion_final.pdf`
 - Presentación presencial LaTeX: `presentacion_final.tex`
 - Imágenes de la presentación: `presentacion_final_imagenes/`
-- Presentación grabada: <https://github.com/FranJGT/inf398-deteccion-fraude/releases/tag/entrega-final>
+- Presentación grabada: <https://drive.google.com/file/d/1VtwIkmN6kQKl4FsIXjC9rXwrEo8QiiCk/view?usp=sharing>
 
 ## Notas de entrega
 
